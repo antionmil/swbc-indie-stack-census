@@ -50,7 +50,7 @@ export function Sheet({
           <Link href="/changes" className="hover:text-accent">what changed</Link>
           <Link href="/sites" className="hover:text-accent">the products</Link>
           <Link href="/method" className="hover:text-accent">method &amp; limits</Link>
-          <a href="https://onedaybuilt.com" className="hover:text-accent">one website a day</a>
+          <a href="https://onedaybuilt.com" className="hover:text-accent">Antoine Koerber</a>
         </div>
         <p className="mt-3 max-w-prose">
           Fingerprint rules from{" "}
@@ -58,11 +58,11 @@ export function Sheet({
             enthec/webappanalyzer
           </a>
           , GPL-3.0, fetched at run time and never redistributed here. Nothing is stored
-          in your browser. Day 4 of{" "}
+          in your browser. Built by{" "}
           <a className="underline underline-offset-2 hover:text-accent" href="https://onedaybuilt.com">
-            26
+            Antoine Koerber
           </a>
-          , by{" "}
+          ,{" "}
           <a className="underline underline-offset-2 hover:text-accent" href="https://x.com/antionmil">
             @antionmil
           </a>
