@@ -17,7 +17,7 @@
  * server. Without the flag this script dies with "cannot be imported from a
  * Client Component".
  */
-import { appendFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { runCensus } from "../src/lib/run";
 
 try {
@@ -32,6 +32,13 @@ const headline =
   `+${s.changes.added} / -${s.changes.removed} changes, ${(s.ms / 1000).toFixed(1)}s`;
 console.log(headline);
 if (s.failed.length) console.log(`did not answer: ${s.failed.join(", ")}`);
+
+/* `data/` holds nothing but the file written on the next line, and git does
+ * not track an empty directory — so the folder exists on this laptop and on no
+ * runner anywhere. The first CI run surveyed all 1,224 sites, wrote every row
+ * to Postgres, and then died on ENOENT here. Day 4 of this challenge lost a
+ * deploy to the identical mistake. Create the directory; never assume it. */
+mkdirSync("data", { recursive: true });
 
 /* The run's own record, committed by the workflow.
  *
