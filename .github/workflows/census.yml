@@ -65,15 +65,25 @@ jobs:
       # rebuilding the site 30 times a month for a one-line text file.
       - name: Record the run
         run: |
-          if git diff --quiet -- data/last-run.md; then
-            echo "no change to data/last-run.md"
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # STAGE FIRST, then ask whether anything changed.
+          #
+          # This was `git diff --quiet -- data/last-run.md` on its own, and it
+          # ran green while committing nothing for two runs. `git diff` only
+          # inspects TRACKED files; the record file had never been committed,
+          # so git reported no difference on a path it was not watching, the
+          # step exited 0, and the heartbeat the whole workflow depends on
+          # silently never happened. Against the index, an untracked file is a
+          # difference.
           git add data/last-run.md
+          if git diff --cached --quiet -- data/last-run.md; then
+            echo "data/last-run.md is unchanged"
+            exit 0
+          fi
           git commit -m "census: $(head -n 1 data/last-run.md) [skip ci]"
           git push
+          echo "committed $(git rev-parse --short HEAD)"
 
       # The survey is in Postgres now, but every page is prerendered and would
       # go on showing last night's numbers until its own hour expired. This is
