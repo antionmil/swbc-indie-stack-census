@@ -15,20 +15,51 @@ and every survey is diffed against the one before.
 ## How it works
 
 ```
-Every morning, 06:00 UTC
-  /api/cron/census                     secret-gated, fra1, maxDuration 300
-    fetchRuleset()      src/lib/ruleset.ts   GPL rules, fetched, never stored
-    fetchEach()         src/lib/fetchsite.ts 1,224 GETs, streamed, 40 wide
-    detect()            src/lib/wappalyzer.ts the matcher
-    -> runs / fetches / findings / changes   Neon, Frankfurt
-    prune()             keeps the last 6 surveys' raw findings
+Every morning, 06:00 UTC — GitHub Actions, not Vercel
+  .github/workflows/census.yml
+    pnpm census         scripts/census.mts   -> src/lib/run.ts
+      fetchRuleset()    src/lib/ruleset.ts   GPL rules, fetched, never stored
+      fetchEach()       src/lib/fetchsite.ts 1,224 GETs, streamed, 40 wide
+      detect()          src/lib/wappalyzer.ts the matcher
+      -> runs / fetches / findings / changes Neon, Frankfurt
+      prune()           keeps the last 6 surveys' raw findings
+    commit data/last-run.md              the record, and the heartbeat
+    GET /api/cron/refresh                secret-gated, revalidatePath, ~0ms
 Pages
   revalidate 3600 + generateStaticParams on every dynamic segment
 ```
 
 There is **one** implementation of a census run (`src/lib/run.ts`). `pnpm census`
-and the daily cron both call it, because a diff between two surveys only
-means something if the same code drew both sides of it.
+is the only thing that calls it, locally and in CI, because a diff between two
+surveys only means something if the same code drew both sides of it.
+
+### Why the survey is not a Vercel cron
+
+It was one until December. Fingerprinting a single homepage against the
+webappanalyzer ruleset measures at **~253 ms of CPU** — timed over eight real
+downloaded homepages against the real 7,733-rule set. Times 1,224 products that
+is **~310 CPU-seconds a night, or 2.58 CPU-hours a month**, against a Vercel
+Hobby allowance of **4 CPU-hours a month**. One cron was spending roughly two
+thirds of the whole account's monthly compute, and on 2026-11-24 the account was
+paused for exceeding it — every project on it, not just this one.
+
+Nothing about the job needed a serverless function. It is a crawl that ends in a
+database write; GitHub Actions minutes are free and unlimited on a public repo.
+Vercel now receives one `revalidatePath` call a night.
+
+Two things make that claim testable rather than a line in a config file:
+
+- `maxDuration` on `/api/cron/[job]` is **30**, down from 300. A job in that
+  file that grows until it needs more belongs in the workflow.
+- `pnpm qa:cron <url>` with `CRON_SECRET` set fires at `/api/cron/census`
+  **holding a valid secret** and requires a 404. "It is no longer scheduled" is
+  a claim about `vercel.json`; a 404 under a good secret is the job being gone.
+
+The nightly run commits `data/last-run.md`. That is the record, and it is also
+the heartbeat: GitHub disables a scheduled workflow after 60 days without
+repository activity, and a repo whose only job is to crawl never pushes
+anything on its own. The commit carries `[skip ci]` so it does not rebuild the
+site 30 times a month for a one-line file.
 
 ## The parts worth knowing
 
@@ -43,7 +74,7 @@ means something if the same code drew both sides of it.
 | Who is here | `src/app/api/here/` | A salted one-way hash of the IP address, deleted after five minutes. No cookie, nothing written to the visitor's browser, and no way back to the address. Keyed on the address rather than on a number the browser invents, because that number can be invented a thousand times and this figure is shown to everybody. |
 | One scheme | `src/app/globals.css` | The site is dark, not scheme-following. One palette to measure, and no second set of contrast figures to fall out of date. |
 | MX, not TXT | `src/lib/fetchsite.ts` | The first production run found 689 things where the laptop found 443. 244 of the 246 extra were domain-verification TXT records, which prove an account existed, not that the page runs anything — and which resolve differently depending on who asks. |
-| Seeded from production | — | Survey 001 was drawn by the deployed cron, not from a laptop, so that survey 002 is diffed against something drawn in the same place by the same code. |
+| Seeded from production | — | Survey 001 was drawn by the deployed cron, not from a laptop, so that survey 002 is diffed against something drawn in the same place by the same code. The runner moved to GitHub Actions later; the code that draws a survey did not change with it. |
 | The diff | `src/lib/run.ts` | Both directions are guarded on the site having been fetched **successfully in both runs**. Without that guard one 403 reads as a company throwing away its whole stack in a week. |
 | The palette | `src/app/globals.css` | One file, every colour a token, both schemes, and every contrast ratio measured against the colour the text actually sits on — `pnpm qa` fails under 4.5:1. |
 
@@ -59,6 +90,7 @@ hides, and anything about the company — no revenue, no headcount, no funding.
 pnpm list:build         # regenerate the population from the two public lists
 pnpm qa                 # contrast ratios, the diff gate, then every rule against a fixed sample
 pnpm qa:cron <url>      # fires four unauthorised shapes at the cron and expects four 401s
+                        # with CRON_SECRET set it also proves /api/cron/census is gone (404)
 pnpm typecheck
 pnpm build              # read the route table: a page that is `ƒ` is a bug
 ```

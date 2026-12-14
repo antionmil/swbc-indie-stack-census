@@ -1,0 +1,100 @@
+name: Nightly census
+
+# The survey runs HERE, not on Vercel.
+#
+# It used to be a Vercel cron hitting /api/cron/census. Fingerprinting one
+# homepage against the webappanalyzer ruleset measures at ~253 ms of CPU; times
+# 1,224 products that is ~310 CPU-seconds a night, or 2.58 CPU-hours a month
+# against a Hobby allowance of 4. One cron was eating roughly two thirds of the
+# account's monthly compute, and on 2026-11-24 the account was paused for
+# exceeding it.
+#
+# GitHub Actions minutes are free and unlimited on a public repository, and the
+# work is a crawl with a database write at the end — nothing about it needs to
+# happen inside a serverless function. Vercel now only gets a revalidate ping,
+# which is milliseconds.
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+# Only one survey at a time. Two overlapping runs would both insert a `runs`
+# row and each would diff against the other's half-finished state.
+concurrency:
+  group: census
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  census:
+    runs-on: ubuntu-latest
+    # A full survey took 103 seconds on Vercel. 45 minutes is room for a slow
+    # ruleset fetch plus 1,224 sites that are all having a bad night, and it is
+    # still far short of the 6-hour job ceiling where a hung run would sit
+    # burning the schedule.
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.18.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Run the census
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: pnpm census
+
+      # The commit is the heartbeat as much as the record. GitHub disables a
+      # scheduled workflow after 60 days without repository activity, and that
+      # is exactly how one-star-reader's collector died silently in November.
+      # A repo whose only job is a nightly crawl never pushes anything on its
+      # own, so the run pushes its own summary. `[skip ci]` keeps Vercel from
+      # rebuilding the site 30 times a month for a one-line text file.
+      - name: Record the run
+        run: |
+          if git diff --quiet -- data/last-run.md; then
+            echo "no change to data/last-run.md"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/last-run.md
+          git commit -m "census: $(head -n 1 data/last-run.md) [skip ci]"
+          git push
+
+      # The survey is in Postgres now, but every page is prerendered and would
+      # go on showing last night's numbers until its own hour expired. This is
+      # the only part that still runs on Vercel, and it is a revalidatePath
+      # call — milliseconds, not minutes.
+      #
+      # It must not fail the job. The data is already written; a site that is
+      # down, paused or mid-deploy is a stale page, not a lost survey.
+      - name: Push the new survey to the site
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$SITE_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "::warning::SITE_URL or CRON_SECRET is not set — pages will refresh on their own schedule"
+            exit 0
+          fi
+          code=$(curl -sS -o /tmp/refresh.json -w '%{http_code}' --max-time 60 \
+            -H "authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/refresh" || echo 000)
+          echo "revalidate -> $code"
+          cat /tmp/refresh.json 2>/dev/null || true
+          if [ "$code" != "200" ]; then
+            echo "::warning::revalidate returned $code — the survey is saved, the pages will catch up on their own"
+          fi
