@@ -1,9 +1,9 @@
-run 035: 1163 sites answered, 7286 findings, +18 / -4 changes, 104.2s
+run 036: 1175 sites answered, 7345 findings, +20 / -20 changes, 135.0s
 
-- survey: 35
-- sites that answered: 1163
-- sites that did not: 61
-- findings: 7286
-- changes: +18 / -4
-- surveys pruned: 25
-- took: 104.2s
+- survey: 36
+- sites that answered: 1175
+- sites that did not: 49
+- findings: 7345
+- changes: +20 / -20
+- surveys pruned: 26
+- took: 135.0s
