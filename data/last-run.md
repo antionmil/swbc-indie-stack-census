@@ -1,9 +1,9 @@
-run 038: 1149 sites answered, 7100 findings, +36 / -37 changes, 80.4s
+run 039: 1145 sites answered, 7212 findings, +134 / -43 changes, 103.5s
 
-- survey: 38
-- sites that answered: 1149
-- sites that did not: 75
-- findings: 7100
-- changes: +36 / -37
-- surveys pruned: 28
-- took: 80.4s
+- survey: 39
+- sites that answered: 1145
+- sites that did not: 79
+- findings: 7212
+- changes: +134 / -43
+- surveys pruned: 29
+- took: 103.5s
