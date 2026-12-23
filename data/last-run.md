@@ -1,9 +1,9 @@
-run 040: 1163 sites answered, 7160 findings, +38 / -108 changes, 79.9s
+run 041: 1158 sites answered, 7254 findings, +106 / -24 changes, 113.7s
 
-- survey: 40
-- sites that answered: 1163
-- sites that did not: 61
-- findings: 7160
-- changes: +38 / -108
-- surveys pruned: 30
-- took: 79.9s
+- survey: 41
+- sites that answered: 1158
+- sites that did not: 66
+- findings: 7254
+- changes: +106 / -24
+- surveys pruned: 31
+- took: 113.7s
