@@ -1,9 +1,9 @@
-run 051: 1180 sites answered, 7296 findings, +152 / -30 changes, 114.9s
+run 052: 1162 sites answered, 7163 findings, +19 / -89 changes, 77.2s
 
-- survey: 51
-- sites that answered: 1180
-- sites that did not: 44
-- findings: 7296
-- changes: +152 / -30
-- surveys pruned: 41
-- took: 114.9s
+- survey: 52
+- sites that answered: 1162
+- sites that did not: 62
+- findings: 7163
+- changes: +19 / -89
+- surveys pruned: 42
+- took: 77.2s
